@@ -10,7 +10,7 @@ As mentioned earlier, the compiler applies deref coercion. Types implement the `
 
 However, the compiler prioritises unsized coercion for the `&dyn Trait`/`&mut dyn Trait` destination. Consequently, `&Box<dyn Trait>`/`&mut Box<dyn Trait>` cannot be coerced to `&dyn Trait`/`&mut dyn Trait` via deref coercion, while treated as `&T` for unsized coercion requiring `T` (`Box<dyn Trait>`) to implement `Trait`. While deref coercion fails in this case, the `AsRef`/`AsMut` trait with the `as_ref`/`as_mut` method can be used for types to act as references. For example, `Box<T>` and `String` implement `AsRef`/`AsMut`, where `as_ref`/`as_mut` returns `&str`/`&mut str` for `String` and `&T`/`&mut T` (`&dyn Trait`/`&mut dyn Trait`) for `Box<T>` (`Box<dyn Trait>`). Additionally, since `Box<T>` is a pointer, `&*`/`&mut *` can be used directly on `Box<dyn Trait>` for the same effect.
 
-On the other hand, `Box<dyn Trait>` with ownership cannot be created from `&dyn Trait` without ownership, unless the trait specifies a dedicated copy or clone method for types to implement. It can be created from concrete objects via `Box<T>::new(x: T) -> Self`, which moves (or copies, if `T` implements `Copy`) the object to the heap if it is on the stack, unless `T` is zero-sized.
+On the other hand, `Box<dyn Trait>` with ownership cannot be created from `&dyn Trait` without ownership, unless the trait specifies a dedicated copy or clone method for types to implement. It can be created from concrete objects via `Box<T>::new(x: T) -> Self`, which boxes (moves, or copies if `T` implements `Copy`) the object to the heap if it is on the stack, unless `T` is zero-sized.
 
 ### Trait Pointers
 
