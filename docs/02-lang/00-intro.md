@@ -14,5 +14,7 @@ sidebar_class_name: hidden-sidebar-item
   - 2.2.4. [Error Handling](/lang/data-op/error)
   - 2.2.5. [Closures](/lang/data-op/closure)
 - 2.3. [Concurrency and Async](/lang/concurrency/intro)
-- 2.4. [Generics and Macros](/lang/generic/intro)
+- 2.4. [Metaprogramming](/lang/metaprog/intro)
+  - 2.4.1. [Generics](/lang/metaprog/generic)
+  - 2.4.2. [Macros](/lang/metaprog/macro)
 - 2.5. [Unsafe Rust](/lang/unsafe/intro)
