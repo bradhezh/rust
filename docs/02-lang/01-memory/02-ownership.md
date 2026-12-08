@@ -1,5 +1,5 @@
 ---
-title: 2.1.1. Ownership and Borrowing
+title: 2.1.2. Ownership and Borrowing
 ---
 
 Smart pointers themselves are variables on the stack or static area, but the actual data resides on the heap, which can be understood as the real value of the variable, merely referenced via a pointer. This perspective shifts heap management away from pointer operations controlled by programmers toward value semantics managed by the compiler. Beneath the surface, Rust variables holding heap values operate similarly to unique smart pointers. As the sole owner, a variable deallocates its heap value via its `drop` method, which the compiler calls right before the variable goes out of scope. Meanwhile, for assignment (including passing parameters), the compiler invalidates the original owner and drops any pre-existing heap value losing its owner, to ensure strict move semantics. Additionally, raw heap data can only be managed in Unsafe Rust, while in Safe Rust, applications rely on standard library types to hold heap values, such as `String` and `Vec`, which already implement the `Drop` trait (with `drop` in it). Ultimately, this simplified model is entirely enforced by the compiler and standard library within Safe Rust.

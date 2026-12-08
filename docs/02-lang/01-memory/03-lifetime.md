@@ -1,5 +1,5 @@
 ---
-title: 2.1.2. Borrow Checking and Lifetimes
+title: 2.1.3. Borrow Checking and Lifetimes
 ---
 
 The compiler checks the validity of referenced data via the borrow checker, which ensures that any reference lifetime is entirely contained within the lifetime of the referenced data. Data lifetimes extend until the data goes out of scope (deallocated) or becomes invalid (moved), while reference lifetimes extend to the last use of the reference. Note that lifetimes here do not refer to data survival duration in memory at runtime, but rather to the scope and usage extent of identifiers based on static analysis. While the exact data to be referenced at runtime cannot always be determined at compile time, the borrow checker operates conservatively, rejecting any runtime risk of dangling references.
