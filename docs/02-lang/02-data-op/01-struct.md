@@ -4,7 +4,7 @@ title: 2.2.1. Structs and Enums
 
 Structs and enums are basic user-defined types in Rust, and both can have associated functions (methods). Note that they are nominal rather than structural. Unlike traditional enums only with constant values, Rust enums can also have different structs as variants, which can be matched and destructured via `match` and patterns. In Rust, enums serve as an algebraic type with flexible structures, providing a way to manipulate types in addition to generics.
 
-Structs (including enums as variant structs) are also regarded as owners if they contain fields holding heap values, but other fields can still remain valid even if those heap-holding fields are partially moved. Additionally, types with reference fields must be generic over lifetime parameters, for the borrow checker to enforce lifetime checking without looking into associated functions to infer the data referenced by fields. Note that move semantics is used by default. To opt into copy semantic, both the type itself and all its fields must implement `Copy`, while mutable references and heap-holding types can never implement `Copy`. Alternatively, types can implement `Drop`, which disables partial moving.
+Types follow move semantics by default. Structs (including enums as struct variants) are also regarded as the owner of heap values held by their fields. By default, even if all fields follow copy semantics, structs are still invalidated when moved, even though there is no heap value to drop or transfer ownership of. Fields following move semantics can be moved out separately, resulting in a partially moved struct, which itself becomes invalid, while its remaining fields stay valid. Structs can implement `Copy` only if all fields implement `Copy`, but note that mutable references and heap-holding types can never implement `Copy`. Structs can implement `Drop`, which disables partial moving. Additionally, structs with reference fields must be generic over lifetime parameters, for the borrow checker to enforce lifetime checking without looking into associated functions to infer the data referenced by fields.
 
 ### Structs
 
@@ -38,6 +38,10 @@ impl Label {
   }
 }
 
+/* Move
+#[derive(Debug)]
+*/
+/* Copy */
 #[derive(Debug, Clone, Copy)]
 // Tuple struct
 struct Pos(i32, i32);
@@ -48,22 +52,28 @@ struct AlwaysEqual;
 fn structs() {
   let _u = AlwaysEqual;
 
-  // Structs implementing Copy
   let pos1 = Pos(1, 1);
+  /* Copy (Always), equivalent to
+  let _x = pos1.0;
+  let _y = pos1.1;
+  */
   let Pos(_x, _y) = pos1;
-  // Copy
+  // Move (by default): pos1 invalidated
+  // Copy (Pos implements Copy)
   let mut pos2 = pos1;
   pos2.0 = 2;
   pos2.1 = 2;
-  //Pos(1, 1), Pos(2, 2)
-  println!("{pos1:?}, {pos2:?}");
+  //Pos(2, 2)
+  println!("{pos2:?}");
+  /* Move: pos1 is invalid. Error: borrow of moved value: pos1 */
+  // Copy: Pos(1, 1)
+  println!("{pos1:?}");
 
-  // Default Move
   let mut label1 = Label::new("Label 1", 100, 10);
   let label2 = Label::new("Label 2", 200, 20);
   //Label { _text: "Label 1", width: 100, height: 10 }
   println!("{label1:?}");
-  /* Move: label2 (or label2._text) invalidated, "Label 1" dropped */
+  /* Move: label2 (label2._text) invalidated, "Label 1" dropped */
   label1 = label2;
   /* Or (Partial Move)
   label1._text = label2._text;
@@ -71,9 +81,10 @@ fn structs() {
   label1 = Label { ..label2 };
   */
   // label1 is the owner of "Label 2".
-  //Label { _text: "Label 2", ...}
+  // Move or Partial Move with Copy for others: Label { _text: "Label 2", width: 200, height: 20 }
+  // Partial Move only: Label { _text: "Label 2", width: 100, height: 10 }
   println!("{label1:?}");
-  /* label2 (or label2._text) is invalid. Error: borrow of (partially) moved value: label2
+  /* label2 (label2._text) is invalid. Error: borrow of (partially) moved value: label2
   println!("{label2:?}");
   println!("{}", label2._text);
   // Partial Move: Other fields remain valid.
