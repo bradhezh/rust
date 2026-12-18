@@ -2,9 +2,11 @@
 title: 2.2.1. Structs and Enums
 ---
 
-Structs and enums are basic user-defined types in Rust, and both can have associated functions (methods). Note that they are nominal rather than structural. Unlike traditional enums only with constant values, Rust enums can also have different structs as variants, which can be matched and destructured via `match` and patterns. In Rust, enums serve as an algebraic type with flexible structures, providing a way to manipulate types in addition to generics.
+Structs and enums are basic user-defined types in Rust, and both can have associated functions (methods). Note that they are nominal rather than structural. Unlike traditional enums with only constant values, Rust enums can also have different structs as variants, which can be matched and destructured via `match` and patterns. In Rust, enums serve as an algebraic type with flexible structures, similar to generics but restricted to a closed set of variants.
 
-Types follow move semantics by default. Structs (including enums as struct variants) are also regarded as the owner of heap values held by their fields. By default, even if all fields follow copy semantics, structs are still invalidated when moved, even though there is no heap value to drop or transfer ownership of. Fields following move semantics can be moved out separately, resulting in a partially moved struct, which itself becomes invalid, while its remaining fields stay valid. Structs can implement `Copy` only if all fields implement `Copy`, but note that mutable references and heap-holding types can never implement `Copy`. Structs can implement `Drop`, which disables partial moving. Additionally, structs with reference fields must be generic over lifetime parameters, for the borrow checker to enforce lifetime checking without looking into associated functions to infer the data referenced by fields.
+Types follow move semantics by default. Structs/enums are also regarded as the owner of heap values held by their fields. Note that for move semantics, even if all fields follow copy semantics, moved structs/enums are still invalidated, even though there is no heap value to drop or transfer ownership of. Fields following move semantics can be moved out separately, resulting in a partially moved struct/enum, which itself becomes invalid, while its remaining fields stay valid. Structs/enums can implement `Copy` only if all fields implement `Copy`, but note that mutable references and heap-holding types typically cannot implement `Copy`. Structs/enums can implement `Drop`, which disables partial moving.
+
+Structs/enums with reference fields need to be generic over lifetime parameters for the compiler to know that they contain references under specified lifetime relationships. Meanwhile, field reference lifetimes extend at least to the last use of the struct/enum. Generic lifetimes are therefore instantiated based on the struct/enum usage and lifetime relationships.
 
 ### Structs
 
@@ -132,9 +134,12 @@ fn struct_ref_lifetime() {
   /* Without Reborrow, this violates simultaneous references rules.
   let r2 = &s;
   */
+  /* r1 remains alive as long as r2 remains alive.
+  let s1 = s;
+  */
   //Ref { _s: "hello" }
   println!("{r2:?}");
-  // The original resumed
+  /* The original resumed */
   //hello
   println!("{r1}");
 }
@@ -166,12 +171,12 @@ impl<'a> Message<'a> {
        * for Explicit Borrow to avoid Move for String.
       &mut Message::Text(ref s) => println!("Text: {s}"),
       */
-      /* Note that MutRef(&'a mut String) serves as the pattern source, not the dest slot for `s`
+      /* Note that MutRef(&'a mut String) serves as the pattern source, not the typed slot for `s`
        * here, which still "implicitly borrows the contents", resulting in `&mut &mut String`, which
        * still works here due to auto-deref.
       Message::MutRef(s) => {
       */
-      /* Or reference pattern with Explicit Borrow to avoid Move for mutable references, `ref mut`
+      /* Or a reference pattern with Explicit Borrow to avoid Move for mutable references, `ref mut`
        * here still results in `&mut &mut String`. */
       &mut Message::MutRef(ref mut s) => {
         s.push_str(", world");
@@ -204,19 +209,21 @@ fn enums() {
 }
 ```
 
-With enums as variant structs, `match` provides type-based branching other than purely value-based `if`/`else`, while `match` supports value-based branching as well. Additionally, Rust provides `if let` and `let...else` as syntax sugar for `match` to pick only one pattern of values. For example, Rust does not support the null value directly, while the standard library provides the `Option<T>` enum for values that could be nothing or something. Nullish values can be conveniently filtered via `let...else`. Note that to opt into copy semantic, generic types like `Option<T>` typically implement `Copy` under a trait bound `T: Copy`, where `T` acts as the inner field type. Consequently, `Option<i32>` and `Option<&String>` follow copy semantics whereas `Option<String>` and `Option<&mut String>` fall back to move semantics.
+With enums supporting variants, `match` supports structural branching in addition to value-based branching. Additionally, Rust provides `if let` and `let...else` as syntax sugar for `match` to pick only one pattern of values. For example, Rust does not support null values directly, while the standard library provides the `Option<T>` enum for values that may be something (`Some(T)`) or nothing (`None`). Missing (`None`) values can be conveniently filtered out via `let...else`. Note that to opt into copy semantics, generic types such as `Option<T>` typically implement `Copy` under the `T: Copy` bound, which the `#[derive(Clone, Copy)]` annotation automatically applies. Consequently, `Option<i32>` and `Option<&String>` follow copy semantics, whereas `Option<String>` and `Option<&mut String>` fall back to move semantics.
 
-### Options
+### `Option<T>`
 
-```rust title="Options"
+```rust title="Option<T>"
 /*
 enum Option<T> {
-  None,
   Some(T),
+  None,
 }
 */
 
-fn op_on_nullable<T: std::fmt::Debug>(x: Option<T>, i: i32) {
+use std::fmt::Debug;
+
+fn op_on_nullable<T: Debug>(x: Option<T>, i: i32) {
   /* Equivalent to
   let x = match x {
     Some(v) => v,
@@ -274,15 +281,15 @@ fn options() {
 }
 ```
 
-In Rust, there are common patterns for wrappers (of type `W<T>`, e.g. `Option<T>`) with inner payload values (of type `T`), including projection methods, materialisation methods, swapping methods, and direct extractors. Projection or materialisation methods return a new wrapper. Swapping methods return either a new wrapper (e.g. `Option<T>`) or the payload by value (e.g. `T` for `Cell<T>` and `RefCell<T>`). Direct extractors return the payload by value or by reference.
+In Rust, there are common patterns for wrappers (of type `W<T>`, e.g. `Option<T>`) with inner payload values (of type `T`), including projection methods, materialisation methods, swapping methods, and direct extractors.
 
-Typically, `as_ref`/`as_mut` projects `W<T>` to `W<&T>`/`W<&mut T>`, while `as_deref`/`as_deref_mut` projects `W<T>` to `W<&T::Target>`/`W<&mut T::Target>` under the `T: Deref`/`T: DerefMut` trait bound specifying `T::Target`. For example, since `String` implements `Deref<Target = str>`/`DerefMut<Target = str>`, `Option<String>::as_deref()`/`Option<String>::as_deref_mut()` returns `Option<&str>`/`Option<&mut str>`. Additionally, `&mut T` implements `Deref<Target = T>`, so `as_deref` can downgrade `W<&mut T>` to `W<&T>`, whereas `&T` does not implement `DerefMut`, preventing `W<&T>` from being upgraded to `W<&mut T>`. For example, `Option<&mut i32>::as_deref()` returns `Option<&i32>`. Note that downgrading `&mut T` to `&T` is mutability coercion rather than deref coercion. Projection methods take `&self`/`&mut self` without moving the wrapper.
+Typically, `as_ref`/`as_mut` projects `W<T>` to `W<&T>`/`W<&mut T>`, while `as_deref`/`as_deref_mut` projects `W<T>` to `W<&D>`/`W<&mut D>` under the `T: Deref<Target = D>`/`T: DerefMut` bound. For example, since `String` implements `Deref<Target = str>`/`DerefMut`, `Option<String>::as_deref()`/`Option<String>::as_deref_mut()` returns `Option<&str>`/`Option<&mut str>`. Additionally, `W<&mut T>` can be downgraded to `W<&T>` via `as_deref` since `&mut T` implements `Deref<Target = T>`. In contrast, `&T` does not implement `DerefMut`, preventing `W<&T>` from being upgraded to `W<&mut T>`. For example, `Option<&mut i32>::as_deref()` returns `Option<&i32>`. Projection methods take `&self`/`&mut self` without moving the wrapper and return a new wrapper. Note the difference between projection methods and the `AsRef<T>`/`AsMut<T>` trait, which allows types to act as references. For example, `String` implements `AsRef<str>`/`AsMut<str>` with `as_ref`/`as_mut` returning `&str`/`&mut str`, whereas `Option<T>::as_ref`/`Option<T>::as_mut` returns `Option<&T>`/`Option<&mut T>`.
 
-The `copied` (under `T: Copy`) or `cloned` (under `T: Clone`) method copies or clones the referenced payload from `W<&T>`/`W<&mut T>` into `W<T>`. Note that materialisation methods take `self`, moving it if the wrapper follows move semantics. For example, `Option<&mut i32>::copied()` moves the wrapper, whereas `Option<&mut i32>::as_deref().copied()` avoids moving it.
+Materialisation methods include `copied` (under `T: Copy`) and `cloned` (under `T: Clone`), which copy or clone the referenced payload from `W<&T>`/`W<&mut T>` into `W<T>`. They take `self` (moving it if the wrapper follows move semantics) and return a new wrapper. For example, `Option<&mut i32>::copied()` moves the wrapper, whereas `Option<&mut i32>::as_deref().copied()` avoids moving it.
 
-The `replace` method swaps the payload with a new value, while `take` swaps it with a default/empty state — either `W: Default` (e.g. `Option::None`) or `T: Default` (for `Cell<T>` and `RefCell<T>`). Swapping methods take `&mut self`.
+Swapping methods include `replace` and `take`. While `replace` swaps the payload with a new value, `take` swaps it with a default/empty state — `W: Default` (e.g. `Option::None`) or `T: Default` for `Cell<T>` and `RefCell<T>`. Swapping methods usually take `&mut self` and return a new wrapper, whereas for `Cell<T>` and `RefCell<T>`, they take `&self` and return the payload by value.
 
-The `unwrap` method returns `T`, panicking if the wrapper is in an empty or unsuccessful state. It takes `self`, moving it if the wrapper follows move semantics. In contrast, `get_or_insert` takes `&mut self` and returns `&mut T`, inserting a payload only when the wrapper is in its empty state such as `Option::None`.
+Direct extractors return the payload by value or by reference. The `unwrap` method takes `self` and returns `T`, panicking if the wrapper is in an empty or unsuccessful state. In contrast, `get_or_insert` takes `&mut self` and returns `&mut T`, inserting a payload only when the wrapper is in an empty state such as `Option::None`.
 
 ### Wrapper Patterns
 

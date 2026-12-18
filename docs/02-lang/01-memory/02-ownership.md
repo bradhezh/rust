@@ -2,15 +2,21 @@
 title: 2.1.2. Ownership and Borrowing
 ---
 
-Smart pointers themselves are variables on the stack or static area, but the actual data resides on the heap, which can be understood as the real value of the variable, merely referenced via a pointer. This perspective shifts heap management away from pointer operations controlled by programmers toward value semantics managed by the compiler. Beneath the surface, Rust variables holding heap values operate similarly to unique smart pointers. As the sole owner, a variable deallocates its heap value via its `drop` method, which the compiler calls right before the variable goes out of scope. Meanwhile, for assignment (including passing parameters), the compiler invalidates the original owner and drops any pre-existing heap value losing its owner, to ensure strict move semantics. Additionally, raw heap data can only be managed in Unsafe Rust, while in Safe Rust, applications rely on standard library types to hold heap values, such as `String` and `Vec`, which already implement the `Drop` trait (with `drop` in it). Ultimately, this simplified model is entirely enforced by the compiler and standard library within Safe Rust.
+Traditionally, smart pointers themselves are variables on the stack or static area, but the actual data resides on the heap, which can be understood as the real value of the variable, merely referenced via a pointer. This perspective shifts heap management away from pointer operations controlled by programmers toward value semantics managed by the compiler.
 
-The compiler uses move semantics by default for assignment, which transfers ownership to ensure that any heap value can have only one owner at any time and heap values without any owner are dropped right away. This is suitable for variables holding heap values, but neither static nor stack variables need to transfer ownership for assignment. In fact, they implement the `Copy` trait to opt into copy semantics, including all scalars, as well as arrays and tuples if all their constituent types implement `Copy`. Obviously, no type can implement both `Copy` and `Drop`. Note that global variables might need synchronisation mechanisms for concurrency safety. For example, mutable globals require locks or atomics to prevent data races.
+Beneath the surface, Rust variables holding heap values operate similarly to unique smart pointers. As the sole owner, a variable deallocates its heap value via its `drop` method, which the compiler calls right before the variable goes out of scope. For assignment (including passing parameters), the compiler bitwise-copies the pointer on the stack to perform a shallow copy. Furthermore, it invalidates the original owner and drops any previous heap value held by the subsequent owner to ensure move semantics. Additionally, safe Rust relies on standard library types to hold heap values, such as `String` and `Box<T>`, which already implement the `Drop` trait (where `drop` is defined), whereas raw heap data can only be managed in unsafe Rust. Ultimately, this model is entirely enforced by the compiler and standard library within safe Rust.
+
+The compiler uses move semantics by default for assignment, which transfers ownership to ensure that any heap value can have only one owner at any time and heap values without any owner are dropped right away. This is essential for variables holding heap values, but unnecessary for simple static or stack data. Types can implement the `Copy` trait to opt into copy semantics, including all scalars, as well as arrays and tuples if all their constituent types implement `Copy`. While no type can implement both `Copy` and `Drop`, any type can implement the `Clone` trait as an explicit duplication mechanism that can perform custom logic. For example, types holding heap values can implement `Clone` to perform a deep copy on the heap, whereas any type implementing `Copy` must implement `Clone` as a bound, typically with identical behaviour. In fact, there is no method defined in `Copy` since it always performs a bitwise copy. Similarly, `Drop::drop` can never be explicitly called, while the standard library provides the `drop` function simply as `pub fn drop<T>(_x: T) {}` to take ownership and drop the value early.
 
 Each assignment causing an ownership transfer would result in verbose code. Rust provides references for borrowing without taking ownership. References act as pointers or fat pointers with specialised structures for referenced data. They can point to stack or static variables such as `&i32` and `&[i32; 5]`, or variables holding heap values such as `&String`. Furthermore, They can point to values such as strings or arrays, possibly via slicing, regardless of whether those values reside on the heap, the stack, or the static area. References to stack array values can be of type `&[T; length]`, or `&[T]` for array slices because slices are fat pointers with lengths determined at runtime. String slices and variables with static string values are both `&str` references, which are also fat pointers. Rust provides slices to avoid floating indexes lacking data validity guarantees. The compiler ensures data validity while there are still references to it to be used. For example, the compiler prevents moving from variables with references to be used.
 
 References should follow copy semantics since they do not take ownership, and immutable references do implement `Copy`. However, Rust disallows any mutable reference to be used simultaneously with any other reference to the same data to prevent data races. Consequently, mutable references still follow move semantics to invalidate the original to ensure that any data can have only one mutable reference to be used. This causes verbose code again. Similarly to borrowing other than assignment, Rust provides reborrowing from references other than reference assignment. Via `&*original` or `&mut *original`, it borrows the referenced data again but temporarily restricts the original until the reborrow is no longer used. Specifically, mutable reborrows completely block the original, while immutable reborrows block only mutation, aligning with the rule for simultaneous references.
 
-Moreover, the compiler implicitly uses reborrowing when assigning mutable references to typed destinations, such as parameters or via type annotations, particularly convenient for calling functions with mutable references. Additionally, the compiler can implicitly apply referencing or dereferencing in certain contexts to simplify code, such as auto-ref/deref for method calls, and deref coercion when passing parameters, but note that references are not aliases.
+Moreover, the compiler implicitly uses reborrowing when assigning mutable references to typed slots, such as parameters, returns, or via type annotations, which is convenient for calling functions with mutable references. Implicit immutable reborrowing also enables mutability coercion from mutable references to immutable ones. Typed slots where the compiler can apply type coercion are referred to as coercion sites.
+
+The compiler also applies deref coercion for types implementing the `Deref`/`DerefMut` trait. If `T` implements `Deref<Target = D>`/`DerefMut`, `&T`/`&mut T` can be coerced to `&D`/`&mut D`. For example, `&String`/`&mut String` can be coerced to `&str`/`&mut str` because `String` implements `Deref<Target = str>`/`DerefMut`. The compiler also supports the dereference operator `*` on types implementing `Deref`/`DerefMut` by desugaring `*x` into `*(Deref::deref(&x))`/`*(DerefMut::deref_mut(&mut x))`. Note that although `&T`/`&mut T` implements `Deref<Target = T>` and `&mut T` also implements `DerefMut`, `*` on built-in references is performed directly instead of via `Deref`/`DerefMut`. Via recursion, any chain of references like `&&&&&T`/`&&mut &&mut T` can be coerced to `&T`, and mutable reference chains like `&mut &mut &mut T` can be coerced to `&mut T`.
+
+Additionally, the compiler implicitly applies referencing or dereferencing for method calls, referred to as auto-ref/deref, but note that references are not aliases for referenced data.
 
 Similarly to the ownership model, the compiler ensures borrowing and reborrowing safety. Based on this, Rust provides a clear, predictable memory management model that guarantees memory and concurrency safety with minimal runtime cost.
 
@@ -23,9 +29,9 @@ fn ownership() {
   let s2 = String::from("world");
   //hello
   println!("{s1}");
-  // Move: s2 is invalidated as the original owner of "world"; "hello" losing its owner is dropped.
+  // Move: s2 is invalidated as the original owner of "world", whose subsequent owner is s1, whose
+  // previous heap value "hello" is dropped.
   s1 = s2;
-  // s1 is the owner of "world".
   //world
   println!("{s1}");
   /* s2 is invalid. Error: borrow of moved value: s2
@@ -103,6 +109,8 @@ fn refs(s: &str) {
 ### Reborrowing
 
 ```rust title="Reborrowing"
+use std::io;
+
 fn reborrow() {
   let mut i = 5;
 

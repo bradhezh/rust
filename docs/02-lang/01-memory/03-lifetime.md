@@ -7,6 +7,8 @@ The compiler checks the validity of referenced data via the borrow checker, whic
 ### Borrow Checker
 
 ```rust title="Borrow Checker"
+use std::io;
+
 fn borrow_checker() {
   let mut opt = String::new();
   io::stdin()
@@ -28,9 +30,9 @@ fn borrow_checker() {
 }
 ```
 
-The borrow checker operates within functions, meaning that it does not look into function calls to infer the data referenced by returned references. Instead, it applies reference lifetime relationships between inputs and outputs of function calls from function signatures. If an output reference is specified to have the same lifetime as an input reference, the borrow checker treats that output as that input, or its reborrow if it is reborrowed, for lifetime checking. This applies to data validity as well as simultaneous references and reborrows rules. For example, it ensures that the lifetime of that output is contained within the lifetime of the data referenced by that input. If no lifetimes are specified, the borrow checker attempts to infer the relationship. If there is only one input reference, or multiple ones but one of them is `&self` or `&mut self` (as in methods), it infers that output references have the same lifetime as that one.
+The borrow checker operates within functions, meaning that it does not look into function calls to infer the data referenced by returned references. Instead, it applies reference lifetime relationships between the inputs and outputs of function calls based on function signatures. If an output reference is specified to have the same lifetime as an input reference, the borrow checker treats that output as that input, or its reborrow if it is reborrowed, for lifetime checking. This applies to the rules of data validity as well as simultaneous references and reborrows. For example, it ensures that the lifetime of that output is contained within the lifetime of the data referenced by that input. In other words, the borrow checker regards input references as being alive as long as any output reference with the same lifetime remains alive. If no lifetimes are specified, the compiler infers the relationship. If there is only one input reference, or multiple ones where one is `&self`/`&mut self` (as in methods), the output reference is inferred to have the same lifetime as that input.
 
-Reference lifetimes are specified as reference type specifiers. While there are concrete lifetimes such as `'static`, those specifiers are more often as generic parameters. Note that both input and output reference lifetimes can be flexible across different function calls, but this flexibility is constrained at compile time. Moreover, the relationship can still be fixed as generic logic. Based on this, the compiler instantiates generic lifetime parameters to concrete reference lifetimes for each function call.
+Reference lifetimes are specified as reference type specifiers. Although lifetimes can be concrete such as `'static`, which means that the reference can remain alive throughout the program lifecycle, those specifiers are more common as generic parameters. Note that both input and output reference lifetimes can be flexible across different usages, but this flexibility is constrained at compile time, while the relationship remains fixed as generic logic. Based on this, the compiler instantiates generic lifetime parameters to concrete lifetimes for each usage and relationship, for the borrow checker to perform lifetime checking.
 
 ### Lifetimes
 
@@ -54,8 +56,7 @@ fn new_ref(s: &str) -> &str {
  * signature does not say whether it is borrowed from `x` or `y`
 fn longest(x: &str, y: &str) -> &str {
 */
-// The output should be treated as both inputs for lifetime checking, so the output lifetime should
-// be contained within the smaller lifetime of the data referenced by those inputs.
+// Both inputs will remain alive as long as the output remains alive.
 fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {
   if x.len() > y.len() { x } else { y }
 }
@@ -99,7 +100,7 @@ fn lifetime() {
 }
 ```
 
-In generic programming, types act as a typical kind of generic parameter. As type specifiers, lifetimes are included in instantiation when type parameters are instantiated to reference types. As mentioned earlier, the compiler implicitly reborrows mutable references when assigning them to typed destinations. When the destination is a generic type parameter, the compiler uses implicit reborrowing only if it is explicitly specified as `&mut`. When the destination is a bare type parameter, the compiler uses copy or move semantics strictly based on the instantiated type.
+In generic programming, types act as a typical kind of generic parameter. As type specifiers, lifetimes are included in instantiation when type parameters are instantiated to reference types. As mentioned earlier, the compiler implicitly reborrows mutable references when assigning them to typed slots. When slots are typed with generic type parameters, the compiler applies implicit reborrowing only if they are explicitly specified as `&`/`&mut`, whereas for generic `T`, the compiler uses copy or move semantics strictly based on the instantiated type.
 
 ### Generic References
 
@@ -120,16 +121,16 @@ fn generic_ref() {
   /* Move for mutable references
   let r2 = _foo(r1);
   */
-  /* Lifetimes instantiated within reference types
-  let _s = s;
-  */
   /* Reborrow: The original blocked
   println!("{r1}");
+  */
+  /* Lifetimes instantiated within reference types. r1 remains alive as long as r2 remains alive.
+  let s1 = s;
   */
   r2.push_str(", world");
   //hello, world
   println!("{r2}");
-  // Reborrow: The original resumed: hello, world
+  /* Reborrow: The original resumed: hello, world */
   /* Move: Error */
   println!("{r1}");
 }
