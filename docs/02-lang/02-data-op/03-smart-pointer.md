@@ -1,5 +1,5 @@
 ---
-title: 2.1.5. Smart Pointers
+title: 2.2.3. Smart Pointers
 ---
 
 Although variables holding heap values operate similarly to unique smart pointers, and references can point to data without taking ownership, Rust still provides smart pointers to explicitly point to heap data with ownership. For instance, types cannot contain themselves as `struct Node { next: Node }`, while using references like `struct Node<'a> { next: Option<&'a Node<'a>> }` introduces unnecessary complexity to manage ownership, lifetimes, and mutation. Smart pointers with ownership remain the appropriate way to handle this use case — `struct Node { next: Option<Box<Node>> }`.
