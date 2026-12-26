@@ -40,11 +40,11 @@ impl Label {
   }
 }
 
-/* Move
+/* Copy (implementing Copy) */
+#[derive(Debug, Clone, Copy)]
+/* Move (by default)
 #[derive(Debug)]
 */
-/* Copy */
-#[derive(Debug, Clone, Copy)]
 // Tuple struct
 struct Pos(i32, i32);
 
@@ -60,15 +60,15 @@ fn structs() {
   let _y = pos1.1;
   */
   let Pos(_x, _y) = pos1;
+  // Copy (implementing Copy)
   // Move (by default): pos1 invalidated
-  // Copy (Pos implements Copy)
   let mut pos2 = pos1;
   pos2.0 = 2;
   pos2.1 = 2;
   //Pos(2, 2)
   println!("{pos2:?}");
-  /* Move: pos1 is invalid. Error: borrow of moved value: pos1 */
   // Copy: Pos(1, 1)
+  /* Move: pos1 is invalid. Error: borrow of moved value: pos1 */
   println!("{pos1:?}");
 
   let mut label1 = Label::new("Label 1", 100, 10);
@@ -102,21 +102,22 @@ fn structs() {
 ### Struct Reference Lifetimes
 
 ```rust title="Struct Reference Lifetimes"
+#[derive(Debug)]
+struct Ref<'a> {
+  _s: &'a str,
+}
 /* Error: missing lifetime specifier
 struct Ref {
   s: &str,
 }
 */
-#[derive(Debug)]
-struct Ref<'a> {
-  _s: &'a str,
-}
 
 // '_ as the elided lifetime, inferred to the same lifetime as the only input.
-/*
+/* If the input is a mutable reference, it'll be reborrowed by `s` as an immutable one. */
+fn new_ref(s: &str) -> Ref<'_> {
+/* If the input is a mutable reference, it'll be reborrowed by `s` as a mutable one.
 fn new_ref(s: &mut str) -> Ref<'_> {
 */
-fn new_ref(s: &str) -> Ref<'_> {
   Ref { _s: s }
 }
 
@@ -173,12 +174,12 @@ impl<'a> Message<'a> {
       */
       /* Note that MutRef(&'a mut String) serves as the pattern source, not the typed slot for `s`
        * here, which still "implicitly borrows the contents", resulting in `&mut &mut String`, which
-       * still works here due to auto-deref.
+       * still works here due to auto-deref. */
       Message::MutRef(s) => {
-      */
       /* Or a reference pattern with Explicit Borrow to avoid Move for mutable references, `ref mut`
-       * here still results in `&mut &mut String`. */
+       * here still results in `&mut &mut String`.
       &mut Message::MutRef(ref mut s) => {
+      */
         s.push_str(", world");
         println!("MutRef: {s}");
       }
@@ -320,14 +321,14 @@ fn wrapper() {
   let mut w = Some(5);
   //Type: Option<&mut i32>
   let p1 = w.as_mut();
-  /* Move for Option<&mut i32>
-  let m = p1.copied();
-  */
   /* Downgrade */
   //Type: Option<&i32>
   let p2 = p1.as_deref();
   //Type: Option<i32>
   let m = p2.copied();
+  /* Move for Option<&mut i32>
+  let m = p1.copied();
+  */
   //Type: &mut i32
   let v = p1.unwrap();
   // Don't use p1 and p2 any more since p1 is moved (unwrapped) and p2 borrows from p1.

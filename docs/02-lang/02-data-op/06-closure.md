@@ -18,46 +18,124 @@ Based on this, for running, closures moving captured variables need to move the 
 
 Note that there is no GC in Rust, while all rules of ownership, borrowing, and lifetimes still apply. For example, `thread::spawn(f)` requires `f` to be `F: FnOnce() -> T` and `F: Send + 'static`, typically requiring closures to be specified with `move` to capture variables by value instead of by reference (to the call stack that potentially no longer survives).
 
+Furthermore, when closures serve as function parameters, the input and output reference lifetimes of the closure typically have no relationship with the input and output reference lifetimes of the function. Although they can be tied in specific cases, by default, the former relies on how that closure is used in that function, while the latter relies on how that function will be used in its caller.
+
+When lifetime parameters for closure inputs and outputs are not tied to outer lifetime specifiers, trait bounds on those closure types should be higher-ranked. The compiler applies `for<'a>` to closure trait bounds for elided lifetimes. For example, `F: Fn(&i32) -> &i32` implicitly becomes `F: for<'a> Fn(&'a i32) -> &'a i32`, while `F: Fn(&i32, &i32)` implicitly becomes `F: for<'a, 'b> Fn(&'a i32, &'b i32)`. Note that the compiler does not implicitly apply `for<'a>` to closure trait bounds with explicit lifetime parameters. On the other hand, with higher-ranked trait bounds on closure types for function parameters, inline closures in function calls can be inferred as working for any possible lifetime based on the bound. However, without that bound context, closures need to be explicitly specified with `for<'a>` to declare `'a` independent of any outer lifetime specifier, such as `let f = for<'a> |x: &'a i32| -> &'a i32 { x };`. Note that this requires nightly `#![feature(closure_lifetime_binder)]`.
+
 ### Closures
 
 ```rust title="Closures"
-let s = String::from("hello");
-// Readonly, `f` implements `Fn`.
-//Type: impl Fn()
-/* Capture by reference: `f` with an immutable reference follows copy semantics. */
-let f = || println!("{s}");
-/* Capture by value: `f` with String follows move semantics.
-let f = move || println!("{s}");
-*/
-// Capture by reference: hello
-/* Capture by value: Moved, Error */
-println!("{s}");
-// Capture by reference: Copy `f`
-/* Capture by value: Move `f` */
-let _f = f;
-// Capture by reference: hello
-// Capture by value: Error if `f` moved
-f();
+fn closure() {
+  /* x: String */
+  let x = String::from("hello");
+  /* x: i32
+  let x = 5;
+  */
+  /* `x: String`: Moved
+   *  Capture by value: `f` with String follows move semantics.
+   *  Type: impl FnOnce()
+   * `x: i32`: Read
+   *  Capture by reference: `f` with an immutable reference follows copy semantics.
+   *  Type: impl Fn() */
+  let f = || drop(x);
+  /* Capture by value (`x: i32`: `f` with i32 still follows copy semantics)
+  let f = move || drop(x);
+  */
+  // `x: String`: 24
+  // `x: i32`
+  //  Capture by reference: 8
+  //  Capture by value: 4
+  println!("{}", size_of_val(&f));
+  /* `x: String`: Moved, Error
+  // `x: i32`: 5
+  println!("{x}");
+  */
+  /* `x: String`: Move `f`
+  // `x: i32`: Copy `f`
+  let _f = f;
+  */
+  // `x: String`: Error if `f` moved
+  f();
 
-/* x: i32 */
-let x = 5;
-/* x: String */
-let x = String::from("hello");
-// `x: i32`: Type: impl Fn(); `f` with an immutable reference follows copy semantics.
-// `x: String`: Type: impl FnOnce(); `f` with String follows move semantics.
-let f = || drop(x);
-/* Or
-// `x: i32`: Type: impl Fn(); `f` with i32 still follows copy semantics.
-// `x: String`: Type: impl FnOnce(); `f` with String follows move semantics.
-let f = move || drop(x);
+  let s = String::from("hello");
+  // Read, `f` implements `Fn`.
+  //Type: impl Fn()
+  /* Capture by reference: `f` with an immutable reference follows copy semantics. */
+  let f = || println!("{s}");
+  /* Capture by value: `f` with String follows move semantics.
+  let f = move || println!("{s}");
+  */
+  // Capture by reference: hello
+  /* Capture by value: Moved, Error */
+  println!("{s}");
+  // Capture by reference: Copy `f`
+  /* Capture by value: Move `f` */
+  let _f = f;
+  // Capture by value: Error if `f` moved
+  //hello
+  f();
+}
+```
+
+### Closures Running Asynchronously
+
+```rust title="Closures Running Asynchronously"
+use std::{thread, time::Duration};
+
+fn run_async() {
+  let mut i = 5;
+  /* To capture a reference itself by value
+  let r = &mut i;
+  */
+  let mut f = move || {
+    /* `i` is captured by value, no reference to the stack. */
+    i += 1;
+    println!("Closure: {i}");
+    /* Although `r` itself is captured by value, it still references `i` on the stack.
+    *r += 1;
+    println!("Closure: {r}");
+    */
+  };
+  // Run sync
+  //Closure: 6
+  f();
+  // Run async
+  // Capture `i`: Closure: 7
+  /* Capture `r`: 'static unsatisfied, Error */
+  thread::spawn(f);
+  thread::sleep(Duration::from_millis(5));
+  // Capture `i`: Main: 5
+  // Capture `r`: Main: 6
+  println!("Main: {i}");
+}
+```
+
+### Input and Output Reference Lifetimes of Closures
+
+```rust title="Input and Output Reference Lifetimes of Closures"
+/* Auto-inferred as `fn foo<F: for<'a> Fn(&'a i32) -> &'a i32>(f: F)` */
+fn foo<F: Fn(&i32) -> &i32>(f: F) {
+/* No implicit for<'a> for explicit lifetime params
+fn foo<F: for<'a, 'b> Fn(&'a i32, &'b i32) -> &'a i32>(f: F) {
 */
-// `x: i32`: 5
-/* `x: String: Moved, Error`*/
-println!("{x}");
-// `x: i32`: Copy `f`
-/* `x: String`: Move `f` */
-let _f = f;
-// `x: i32`: hello
-// `x: String`: Error if `f` moved
-f();
+  let x = 5;
+  println!("{}", f(&x));
+  /* For explicit lifetime params and for<'a>
+  let y = 0;
+  println!("{}", f(&x, &y));
+  */
+}
+
+fn lifetime() {
+  /* Require nightly #![feature(closure_lifetime_binder)]
+  let f = for<'a> |x: &'a i32| -> &'a i32 { x };
+  foo(f);
+  */
+  //5
+  /* Auto-inferred from the bound as for<'a> */
+  foo(|x: &i32| x);
+  /* For explicit lifetime params and for<'a>
+  foo(|x: &i32, _y: &i32| x);
+  */
+}
 ```

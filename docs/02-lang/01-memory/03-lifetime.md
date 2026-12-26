@@ -40,11 +40,11 @@ Reference lifetimes are specified as reference type specifiers. Although lifetim
 // For lifetime checking, the output should be treated as the input, or an immutable/mutable
 // reborrow from the input accordingly if that input is a mutable reference and therefore reborrowed
 // by `s` as an immutable/mutable one, no matter whether that output itself is immutable or mutable.
+/* Auto-inferred as `fn new_ref<'a>(s: &'a str) -> &'a str` */
+fn new_ref(s: &str) -> &str {
 /* Auto-inferred as `fn new_ref<'a>(s: &'a mut str) -> &'a str`
 fn new_ref(s: &mut str) -> &str {
 */
-/* Auto-inferred as `fn new_ref<'a>(s: &'a str) -> &'a str` */
-fn new_ref(s: &str) -> &str {
   s
   /* Note that there's no type specifier for reborrowing, so there's no way to specify return values
    * with reborrowing relationships to params.
@@ -52,12 +52,12 @@ fn new_ref(s: &str) -> &str {
   */
 }
 
+/* Both inputs will remain alive as long as the output remains alive. */
+fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {
 /* Error: missing lifetime specifier; this function’s return type contains a borrowed value, but the
  * signature does not say whether it is borrowed from `x` or `y`
 fn longest(x: &str, y: &str) -> &str {
 */
-// Both inputs will remain alive as long as the output remains alive.
-fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {
   if x.len() > y.len() { x } else { y }
 }
 
@@ -77,9 +77,12 @@ fn lifetime() {
   /* Without Reborrow, this violates simultaneous references rules.
   let r2 = &s1;
   */
+  /* r1 remains alive as long as r2 remains alive.
+  let s2 = s1;
+  */
   //hello
   println!("{r2}");
-  // The original resumed
+  /* The original resumed */
   //hello
   println!("{r1}");
 

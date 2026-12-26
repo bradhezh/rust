@@ -81,12 +81,12 @@ fn refs(s: &str) {
   let s1 = s;
   */
   // Point to a static string value (&str)
+  let r2 = "this world ";
   /* Variables being mutable means their values can be changed, while references being mutable means
    * they should point to mutable data and can change its value. Static values aren't mutable.
    * Error: expected `&mut str`, found `&'static str`
   let r2: &mut str = "this world ";
   */
-  let r2 = "this world ";
   // Point to a static string value (&str)
   let r2 = &r2[5..10];
   //Hello, world!
