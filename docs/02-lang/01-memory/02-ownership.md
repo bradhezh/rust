@@ -18,9 +18,7 @@ The compiler also applies deref coercion for types implementing the `Deref`/`Der
 
 Additionally, the compiler implicitly applies referencing or dereferencing for method calls, referred to as auto-ref/deref, but note that references are not aliases for referenced data.
 
-Compared to borrowing data by reference, both move and copy semantics pass data (including references themselves rather than referenced data) by value. Borrowed data can be copied when possible but never be moved, while passing data by value always takes ownership. For example, `pub fn drop<T>(_x: T) {}` passes data of any type by value to take ownership and drop it right away.
-
-Similarly to the ownership model, the compiler ensures borrowing and reborrowing safety. Based on this, Rust provides a clear, predictable memory management model that guarantees memory and concurrency safety with minimal runtime cost.
+Compared to borrowing data by reference, both move and copy semantics pass data (including references themselves rather than referenced data) by value. Borrowed data can be copied when possible but typically cannot be moved, while passing data by value always takes ownership. For example, `pub fn drop<T>(_x: T) {}` passes data of any type by value to take ownership and drop it right away.
 
 ### Ownership
 

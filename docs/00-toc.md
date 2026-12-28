@@ -9,6 +9,7 @@ slug: /
     - 2.1.1. [Introduction](/lang/memory/intro)
     - 2.1.2. [Ownership and Borrowing](/lang/memory/ownership)
     - 2.1.3. [Borrow Checking and Lifetimes](/lang/memory/lifetime)
+    - 2.1.4. [Smart Pointers](/lang/memory/smart-pointer)
   - 2.2. Data and Operations
     - 2.2.1. [Structs and Enums](/lang/data-op/struct)
     - 2.2.2. [Traits](/lang/data-op/trait)

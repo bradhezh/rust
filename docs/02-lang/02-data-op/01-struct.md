@@ -132,7 +132,7 @@ fn struct_ref_lifetime() {
   /* If r1 is reborrowed by the param as a mutable one, this will also be blocked. */
   //hello
   println!("{r1}");
-  /* Without Reborrow, this violates simultaneous references rules.
+  /* Without Reborrow, this violates aliasing rules.
   let r2 = &s;
   */
   /* r1 remains alive as long as r2 remains alive.
@@ -288,7 +288,7 @@ Typically, `as_ref`/`as_mut` projects `W<T>` to `W<&T>`/`W<&mut T>`, while `as_d
 
 Materialisation methods include `copied` (under `T: Copy`) and `cloned` (under `T: Clone`), which copy or clone the referenced payload from `W<&T>`/`W<&mut T>` into `W<T>`, returning the new wrapper by value. Note that they take `self` with ownership, moving it if it follows move semantics. For example, `Option<&mut i32>::copied()` moves the original, whereas `Option<&mut i32>::as_deref().copied()` avoids moving it.
 
-Swapping methods include `replace` and `take`. While `replace` swaps the payload with a new value, `take` swaps it with a default/empty state — `W: Default` (e.g. `Option::None`) or `T: Default` for `Cell<T>` and `RefCell<T>`. Note that swapping methods take the wrapper by reference without ownership, implying that they can operate on borrowed wrappers behind references. They usually take `&mut self` and return a new wrapper by value, whereas for `Cell<T>` and `RefCell<T>`, they take `&self` and return the payload by value.
+Swapping methods include `replace` and `take`. While `replace` swaps the payload with a new value, `take` swaps it with a default/empty state — `W: Default` (e.g. `Option::None`) or `T: Default` for `Cell<T>` and `RefCell<T>`. Note that swapping methods take the wrapper by reference without ownership, implying that they can operate on borrowed data behind references, potentially involving moving it while with swapping semantics to keep ownership correct. They usually take `&mut self` and return a new wrapper by value, whereas for `Cell<T>` and `RefCell<T>`, they take `&self` and return the payload by value.
 
 Direct extractors return the payload by value or by reference. The `unwrap` method takes `self` (with ownership) and returns `T` (by value), panicking if the wrapper is in an empty or unsuccessful state. In contrast, `get_or_insert` takes `&mut self` and returns `&mut T`, inserting a payload only when the wrapper is in an empty state such as `Option::None`.
 

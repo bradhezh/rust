@@ -27,7 +27,7 @@ fn vector() {
   // Get Option<&mut T>, None for out-of-bounds, and `unwrap` panics for None.
   let r1 = v.get_mut(1).unwrap();
   *r1 = 1;
-  /* Violate simultaneous references rules although r0 and r1 point to different elems
+  /* Violate aliasing rules although r0 and r1 point to different elems
   println!("{r0}");
   */
   //[0, 1]
@@ -231,9 +231,8 @@ impl<'a, T> Iterator for PairIter<'a, T> {
   // If the output has the same lifetime as the input, the output would be treated as a mutable
   // reborrow from the input for lifetime checking, because `&mut self` implicitly reborrows the
   // input. This would prevent `next` from being called on a mutable iterator reference again while
-  // the previous output is still to be used, due to simultaneous mutable references and reborrows
-  // rules. To avoid this, the trait specifies different lifetimes for the input and output:
-  // fn next(&'1 mut self) -> Option<&'a T>
+  // the previous output is still to be used due to aliasing rules. To avoid this, the trait
+  // specifies different lifetimes for the input and output: fn next(&'1 mut self) -> Option<&'a T>
   fn next(&mut self) -> Option<Self::Item> {
     let result = match self.current {
       // &self.pair.first borrows `first` behind the `self` reference and therefore has the same

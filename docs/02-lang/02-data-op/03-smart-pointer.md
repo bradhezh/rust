@@ -82,3 +82,5 @@ fn data_box() {
   println!("{b}");
 }
 ```
+
+In single-threaded contexts, interior mutability wrappers `Cell<T>` and `RefCell<T>` can be used for mutation via immutable references, while `Mutex<T>` and `RwLock<T>` can synchronise mutation across multiple threads. immutable references -> shared references, mutable references -> exclusive references
